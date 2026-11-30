@@ -341,8 +341,9 @@ export async function createApp(customDeps?: Partial<ServerDependencies>) {
       } catch (rateErr) {
         const msg = rateErr instanceof Error ? rateErr.message : String(rateErr);
         if (/Could not load the default credentials/i.test(msg)) {
-          console.warn('[MHIS RateLimit Warning]: Credentials unavailable, using local rate limit allowance:', msg);
-          rate = { allowed: true, count: 1, limit: rateLimitMax, resetAtMs: Date.now() + rateWindowMs };
+          console.warn('[MHIS RateLimit Warning]: Distributed rate limiter unavailable.');
+          res.status(503).json({ ok: false, code: 'RATE_LIMIT_UNAVAILABLE', error: 'Service temporarily unavailable. Please retry shortly.' });
+          return;
         } else {
           throw rateErr;
         }
