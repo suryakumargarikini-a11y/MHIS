@@ -171,6 +171,9 @@ service cloud.firestore {
         && isValidMigrantPatient(incoming())
         && incoming().healthId == patientId
         && incoming().ownerUid == request.auth.uid
+        && incoming().continuityRiskScore == 0
+        && incoming().continuityRiskTier == 'LOW'
+        && incoming().recordLinkageStatus == 'UNLINKED'
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if isValidId(patientId) && isVerified()
@@ -180,10 +183,7 @@ service cloud.firestore {
         && incoming().healthId == existing().healthId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'currentState', 'continuityRiskScore', 'continuityRiskTier',
-          'recordLinkageStatus', 'updatedAt'
-        ]);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['currentState', 'updatedAt']);
       allow delete: if isAdmin();
 
       match /encounters/{encounterId} {
@@ -216,12 +216,16 @@ service cloud.firestore {
         && isValidConsent(incoming())
         && incoming().ownerUid == request.auth.uid
         && incoming().healthId == healthId
+        && exists(/databases/$(database)/documents/patients/$(healthId))
+        && get(/databases/$(database)/documents/patients/$(healthId)).data.ownerUid == request.auth.uid
         && incoming().updatedAt == request.time;
       allow update: if isValidId(healthId) && isVerified()
         && isValidConsent(incoming())
         && (isAdmin() || existing().ownerUid == request.auth.uid)
         && incoming().ownerUid == existing().ownerUid
         && incoming().healthId == existing().healthId
+        && exists(/databases/$(database)/documents/patients/$(healthId))
+        && get(/databases/$(database)/documents/patients/$(healthId)).data.ownerUid == existing().ownerUid
         && incoming().updatedAt == request.time
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'interStateSharing', 'emergencyQrAccess', 'anonymizedSurveillance', 'updatedAt'
@@ -234,11 +238,8 @@ service cloud.firestore {
         isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid)
       );
       allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
-      allow create: if isValidId(logId) && isVerified()
-        && isValidAuditLog(incoming())
-        && incoming().logId == logId
-        && incoming().ownerUid == request.auth.uid
-        && incoming().createdAt == request.time;
+      // Authoritative audit events are written only by the trusted Admin SDK.
+      allow create: if false;
       allow update, delete: if false;
     }
 
